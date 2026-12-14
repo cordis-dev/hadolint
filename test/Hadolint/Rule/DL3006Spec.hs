@@ -64,3 +64,16 @@ spec = do
        in do
             ruleCatches "DL3006" $ Text.unlines dockerFile
             onBuildRuleCatches "DL3006" $ Text.unlines dockerFile
+    it "stage names are case insensitive" $ do
+      ruleCatchesNot "DL3006" "FROM debian:12 AS Base\nFROM base"
+      ruleCatchesNot "DL3006" "FROM debian:12 AS base-amd64\nFROM Base-${TARGETARCH}"
+    it "an image with a registry is not the stage of the same name" $
+      ruleCatches "DL3006" "FROM debian:12 AS base\nFROM example.com/base"
+    it "stage picked by adjacent variables" $ do
+      ruleCatchesNot "DL3006" "FROM debian:12 AS base-armv7\nFROM base-${TARGETARCH}${TARGETVARIANT}"
+      ruleCatchesNot "DL3006" "FROM debian:12 AS base-armv7-slim\nFROM base-$TARGETARCH$TARGETVARIANT-slim"
+      ruleCatches "DL3006" "FROM debian:12 AS base-armv7\nFROM base-${TARGETARCH}${TARGETVARIANT}-slim"
+    it "stage picked by a variable with a nested default" $ do
+      ruleCatchesNot "DL3006" "FROM debian:12 AS base-amd64\nFROM base-${ARCH:-${TARGETARCH}}"
+      ruleCatchesNot "DL3006" "FROM debian:12 AS base-amd64-slim\nFROM base-${ARCH:-${TARGETARCH}}-slim"
+      ruleCatches "DL3006" "FROM debian:12 AS base-amd64\nFROM other-${ARCH:-${TARGETARCH}}"

@@ -124,6 +124,16 @@ spec = do
               ]
        in assertChecks dockerFile passesShellcheck
 
+    it "does not ask for an absolute path in SHELL" $ do
+      ruleCatchesNot "SC2239" "SHELL [\"sh\", \"-lc\"]\nRUN echo foo"
+      ruleCatchesNot "SC2239" "SHELL [\"conda\", \"run\", \"/bin/bash\", \"-c\"]\nRUN echo foo"
+
+    it "does not complain about a SHELL that is not a shell" $
+      ruleCatchesNot "SC1008" "SHELL [\"conda\", \"run\", \"/bin/bash\", \"-c\"]\nRUN echo foo"
+
+    it "still checks scripts when SHELL has no absolute path" $
+      ruleCatches "SC2086" "SHELL [\"bash\", \"-c\"]\nRUN echo $MISSING_QUOTES"
+
     it "Resets the SHELL to sh after a FROM" $
       let dockerFile =
             Text.unlines

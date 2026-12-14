@@ -2,8 +2,8 @@ module Hadolint.Shell where
 
 import Control.Monad.Writer (Writer, execWriter, tell)
 import Data.Functor.Identity (runIdentity)
-import Data.List (findIndex, isInfixOf)
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.List (findIndex, isInfixOf, mapAccumL)
+import Data.Maybe (catMaybes, fromMaybe, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -13,6 +13,7 @@ import ShellCheck.AST
     pattern TA_Expansion,
     pattern TA_Sequence,
     pattern T_Annotation,
+    pattern T_Assignment,
     pattern T_Backticked,
     pattern T_DollarArithmetic,
     pattern T_DollarBraced,
@@ -110,7 +111,9 @@ shellcheck (ShellOpts sh env) (ParsedShell txt _ _) =
     exclusions =
       [ 2187, -- exclude the warning about the ash shell not being supported
         1090, -- requires a directive (shell comment) that can't be expressed in a Dockerfile
-        1091 -- requires a directive (shell comment) that can't be expressed in a Dockerfile
+        1091, -- requires a directive (shell comment) that can't be expressed in a Dockerfile
+        1008, -- the shebang is made up from SHELL, which may name a program that isn't a shell
+        2239 -- the shebang is made up from SHELL, which may name a shell without its path
       ]
 
     extractShell s = fromMaybe "" (listToMaybe . Text.words $ s)
@@ -294,13 +297,51 @@ parseShell txt = ParsedShell {original = txt, parsed = parsedResult, presentComm
               psCheckSourced = False
             }
 
-    commands = mapMaybe extractNames (findCommandsInResult parsedResult)
-    extractNames token =
-      case ShellCheck.ASTLib.getCommandName token of
-        Nothing -> Nothing
-        Just n -> Just $ Command (Text.pack n) allArgs (getAllFlags allArgs)
+    commands = mapMaybe toCommand (findCommandsInResult parsedResult)
+
+toCommand :: Token -> Maybe Command
+toCommand token =
+  case ShellCheck.ASTLib.getCommandName token of
+    Nothing -> Nothing
+    Just n -> Just $ Command (Text.pack n) allArgs (getAllFlags allArgs)
+  where
+    allArgs = extractAllArgs token
+
+-- | The commands in order, each with the variables that were assigned for it,
+-- latest first: in front of the command itself (@FOO=1 cmd@), or earlier on
+-- with @export@ or a plain assignment. Plain assignments count because the
+-- variable may be exported separately.
+commandsWithVariables :: ParsedShell -> [(Command, [(Text, Text)])]
+commandsWithVariables =
+  catMaybes . snd . mapAccumL step [] . extractTokensWith simpleCommand . parsed
+  where
+    simpleCommand token@T_SimpleCommand {} = Just token
+    simpleCommand _ = Nothing
+
+    step earlier token@(T_SimpleCommand _ prefix cmdWords) =
+      (lasting <> earlier, (,own <> earlier) <$> command)
       where
-        allArgs = extractAllArgs token
+        command = toCommand token
+        own = assignments prefix
+        -- there is no command for plain assignments, also PowerShell's `$env:FOO=1`
+        lasting
+          | maybe True ((`elem` exporters) . Text.toLower . name) command = assignments cmdWords <> own
+          | otherwise = []
+    step earlier _ = (earlier, Nothing)
+
+    -- `set` is for cmd.exe, which ignores case, like PowerShell does for `$env:`
+    exporters = ["export", "declare", "typeset", "set"]
+
+    assignments = reverse . mapMaybe assignment
+    assignment (T_Assignment _ _ var _ value) = Just (Text.pack var, toText value)
+    assignment token =
+      case Text.breakOn "=" (toText token) of
+        (_, "") -> Nothing
+        (var, value) -> Just (withoutEnvDrive var, Text.drop 1 value)
+    withoutEnvDrive var
+      | (drive, rest) <- Text.breakOnEnd ":" var, Text.toLower drive == "${env}:" = rest
+      | otherwise = var
+    toText = Text.pack . concat . simplify
 
 findCommandsInResult :: ParseResult -> [Token]
 findCommandsInResult = extractTokensWith commandsExtractor

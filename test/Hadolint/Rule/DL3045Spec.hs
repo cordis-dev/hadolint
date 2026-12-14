@@ -156,3 +156,22 @@ spec = do
     it "regression: don't crash with single character paths" $ do
       ruleCatches "DL3045" "COPY a b"
       onBuildRuleCatches "DL3045" "COPY a b"
+
+    it "ok: `WORKDIR` inherited from a stage picked by a variable" $
+      ruleCatchesNot "DL3045" "FROM debian:12 AS b-amd64\nWORKDIR /a\nFROM b-${TARGETARCH}\nCOPY foo bar"
+
+    it "ok: `WORKDIR` inherited from a stage named in another case" $
+      ruleCatchesNot "DL3045" "FROM debian:12 AS Base\nWORKDIR /a\nFROM base\nCOPY foo bar"
+
+    it "not ok: the base image is a variable, so it is no stage in particular" $
+      ruleCatches "DL3045" "FROM debian:12 AS base\nWORKDIR /a\nFROM ${IMAGE}\nCOPY foo bar"
+
+    it "not ok: stages that use the same image are unrelated" $
+      ruleCatches "DL3045" "FROM debian:12\nWORKDIR /a\nFROM debian:12\nCOPY . ."
+
+    it "not ok: an image with a tag or registry is not the stage of the same name" $ do
+      ruleCatches "DL3045" "FROM debian:12 AS base\nWORKDIR /a\nFROM base:1\nCOPY . ."
+      ruleCatches "DL3045" "FROM debian:12 AS base\nWORKDIR /a\nFROM example.com/base\nCOPY . ."
+
+    it "ok: `WORKDIR` inherited from a stage picked by a variable with a nested default" $
+      ruleCatchesNot "DL3045" "FROM debian:12 AS b-amd64\nWORKDIR /a\nFROM b-${ARCH:-${TARGETARCH}}\nCOPY foo bar"

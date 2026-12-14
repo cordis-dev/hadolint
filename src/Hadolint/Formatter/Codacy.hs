@@ -48,7 +48,7 @@ checkToIssue filename CheckFailure {..} =
     }
 
 formatResult :: (VisualStream s, TraversableStream s, ShowErrorComponent e) => Result s e -> Seq Issue
-formatResult (Result filename errors checks) = allIssues
+formatResult Result {fileName = filename, errors, checks} = allIssues
   where
     allIssues = errorMessages <> checkMessages
     errorMessages = fmap errorToIssue errors

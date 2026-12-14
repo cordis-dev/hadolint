@@ -1,5 +1,6 @@
-module Hadolint.Rule.DL3034 (rule) where
+module Hadolint.Rule.DL3034 (forgotZypperYesOption, rule) where
 
+import Data.Text (Text)
 import Hadolint.Rule
 import qualified Hadolint.Shell as Shell
 import Language.Docker.Syntax
@@ -18,18 +19,24 @@ dl3034 = simpleRule code severity message check
 
     check (Run (RunArgs args _)) = foldArguments (Shell.noCommands forgotZypperYesOption) args
     check _ = True
-
-    forgotZypperYesOption cmd = isZypperInstall cmd && not (hasYesOption cmd)
-    isZypperInstall =
-      Shell.cmdHasArgs
-        "zypper"
-        [ "install",
-          "in",
-          "remove",
-          "rm",
-          "source-install",
-          "si",
-          "patch"
-        ]
-    hasYesOption = Shell.hasAnyFlag ["non-interactive", "n", "no-confirm", "y"]
 {-# INLINEABLE dl3034 #-}
+
+installCmds :: [Text]
+installCmds =
+  [ "install",
+    "in",
+    "remove",
+    "rm",
+    "source-install",
+    "si",
+    "patch"
+  ]
+
+forgotZypperYesOption :: Shell.Command -> Bool
+forgotZypperYesOption cmd =
+  Shell.cmdHasArgs "zypper" installCmds cmd
+    && not (Shell.hasAnyFlag ["non-interactive", "no-confirm", "y"] cmd)
+    && "n" `notElem` map Shell.arg (Shell.getAllFlags globalOptions)
+  where
+    -- after the subcommand, `-n` is short for `--name`
+    globalOptions = takeWhile ((`notElem` installCmds) . Shell.arg) (Shell.arguments cmd)

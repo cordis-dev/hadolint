@@ -53,6 +53,9 @@ spec = do
        in do
         dropFlagArg ["loglevel"] cmd `shouldBe` res
   --
+    it "presentCommands lists every command once" $
+      map name (presentCommands (parseShell "a && b > c | d")) `shouldBe` ["a", "b", "d"]
+  --
     it "dropFlagArg keeps the next argument when the flag value is inline" $ do
       let cmds = presentCommands (parseShell "npm --loglevel=info install bla@1.0.0")
       cmds `shouldNotBe` []

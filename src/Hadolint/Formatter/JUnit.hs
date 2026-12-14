@@ -1,4 +1,4 @@
-module Hadolint.Formatter.JUnit ( hWrite ) where
+module Hadolint.Formatter.JUnit ( hWrite, render ) where
 
 
 import qualified Data.ByteString.Lazy.Char8 as B
@@ -38,45 +38,49 @@ hWrite ::
   Handle -> f (Result s e) -> Maybe FilePath -> IO ()
 hWrite handle results maybeFilepath = do
   time <- Time.getCurrentTime
-  B.hPutStr handle $ XML.renderLBS settings $ document time
+  B.hPutStr handle $ render time results maybeFilepath
 
+render ::
+  (Foldable f, VisualStream s, TraversableStream s, ShowErrorComponent e) =>
+  Time.UTCTime -> f (Result s e) -> Maybe FilePath -> B.ByteString
+render time results maybeFilepath = XML.renderLBS settings document
   where
     settings = XML.def
 
-    document :: Time.UTCTime -> XML.Document
-    document t =
+    document :: XML.Document
+    document =
       XML.Document
         { documentPrologue = XML.Prologue [] Nothing [],
-          documentRoot = root t,
+          documentRoot = root,
           documentEpilogue = []
 
         }
 
-    root :: Time.UTCTime -> XML.Element
-    root t =
+    root :: XML.Element
+    root =
       XML.Element
         { elementName = "testsuites",
           elementAttributes =
             Map.fromList
-              [ ("id", runID t),
-                ("name", runName t),
+              [ ("id", runID),
+                ("name", runName),
                 ("time", "0.001")
               ],
           elementNodes = fmap ( `renderResult` maybeFilepath ) ( toList results )
         }
 
-    runID :: Time.UTCTime -> Text.Text
-    runID t =
-      Text.pack $ Time.formatTime Time.defaultTimeLocale "%Y%m%d_%H%M%S" t
+    runID :: Text.Text
+    runID =
+      Text.pack $ Time.formatTime Time.defaultTimeLocale "%Y%m%d_%H%M%S" time
 
-    runName :: Time.UTCTime -> Text.Text
-    runName t =
-      Text.pack $ Time.formatTime Time.defaultTimeLocale "Hadolint run at %Y-%m-%d %H:%M:%S" t
+    runName :: Text.Text
+    runName =
+      Text.pack $ Time.formatTime Time.defaultTimeLocale "Hadolint run at %Y-%m-%d %H:%M:%S" time
 
 renderResult ::
   (VisualStream s, TraversableStream s, ShowErrorComponent e) =>
   Result s e -> Maybe FilePath -> XML.Node
-renderResult (Result filename errors checks) maybeFilepath =
+renderResult Result {fileName = filename, errors, checks} maybeFilepath =
   XML.NodeElement XML.Element
     { elementName = "testsuite",
       elementAttributes =

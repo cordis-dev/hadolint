@@ -121,7 +121,7 @@ issueToFingerprintIssue i =
     }
 
 formatResult :: (VisualStream s, TraversableStream s, ShowErrorComponent e) => Result s e -> Maybe FilePath -> Seq Issue
-formatResult (Result filename errors checks) filePathInReport = (errorToIssue <$> errors) <> (checkToIssue filename filePathInReport <$> checks)
+formatResult Result {fileName = filename, errors, checks} filePathInReport = (errorToIssue <$> errors) <> (checkToIssue filename filePathInReport <$> checks)
 
 formatGitLabResult ::
   (VisualStream s, TraversableStream s, ShowErrorComponent e) =>

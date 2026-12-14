@@ -1,4 +1,4 @@
-module Hadolint.Rule.DL3046 (rule) where
+module Hadolint.Rule.DL3046 (forgotFlagL, rule) where
 
 import qualified Data.Text as Text
 import Hadolint.Rule
@@ -20,10 +20,12 @@ dl3046 = simpleRule code severity message check
 
     check (Run (RunArgs args _)) = foldArguments (Shell.noCommands forgotFlagL) args
     check _ = True
-
-    forgotFlagL cmd = isUseradd cmd && (not (hasLFlag cmd) && hasUFlag cmd && hasLongUID cmd)
-    isUseradd (Shell.Command name _ _) = name == "useradd"
-    hasLFlag = Shell.hasAnyFlag ["l", "no-log-init"]
-    hasUFlag = Shell.hasAnyFlag ["u", "uid"]
-    hasLongUID cmd = any ((> 5) . Text.length) (Shell.getFlagArg "u" cmd)
 {-# INLINEABLE dl3046 #-}
+
+forgotFlagL :: Shell.Command -> Bool
+forgotFlagL cmd@(Shell.Command name _ _) =
+  name == "useradd" && not hasLFlag && hasUFlag && hasLongUID
+  where
+    hasLFlag = Shell.hasAnyFlag ["l", "no-log-init"] cmd
+    hasUFlag = Shell.hasAnyFlag ["u", "uid"] cmd
+    hasLongUID = any ((> 5) . Text.length) (Shell.getFlagArg "u" cmd)

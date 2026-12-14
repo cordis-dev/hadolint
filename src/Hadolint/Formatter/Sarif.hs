@@ -108,7 +108,7 @@ instance
       column = unPos $ sourceColumn pos
 
 formatResult :: Result s e -> Seq (SarifFormat s e)
-formatResult (Result filename errors checks) = allMessages
+formatResult Result {fileName = filename, errors, checks} = allMessages
   where
     allMessages = errorMessages <> checkMessages
     checkMessages = fmap (SarifCheck filename) checks

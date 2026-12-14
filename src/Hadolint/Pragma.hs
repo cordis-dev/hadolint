@@ -19,7 +19,7 @@ import qualified Text.Megaparsec as Megaparsec
 import qualified Text.Megaparsec.Char as Megaparsec
 
 
-ignored :: Foldl.Fold (InstructionPos Text) (Map.IntMap (Set.Set RuleCode))
+ignored :: Foldl.Fold (InstructionPos args) (Map.IntMap (Set.Set RuleCode))
 ignored = Foldl.Fold parse mempty id
   where
     parse acc InstructionPos {instruction = Comment comment, lineNumber = line} =
@@ -28,7 +28,7 @@ ignored = Foldl.Fold parse mempty id
         _ -> acc
     parse acc _ = acc
 
-stageIgnored :: Foldl.Fold (InstructionPos Text) (Map.IntMap (Set.Set RuleCode))
+stageIgnored :: Foldl.Fold (InstructionPos args) (Map.IntMap (Set.Set RuleCode))
 stageIgnored = Foldl.Fold parse mempty id
   where
     parse acc InstructionPos { instruction = Comment comment, lineNumber = line } =
@@ -41,7 +41,7 @@ stageIgnored = Foldl.Fold parse mempty id
         _ -> Map.insert line mempty acc
     parse acc _ = acc
 
-globalIgnored :: Foldl.Fold (InstructionPos Text) (Set.Set RuleCode)
+globalIgnored :: Foldl.Fold (InstructionPos args) (Set.Set RuleCode)
 globalIgnored = Foldl.Fold parse mempty id
   where
     parse acc InstructionPos { instruction = Comment comment } =

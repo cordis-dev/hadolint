@@ -1,5 +1,6 @@
-module Hadolint.Rule.DL3040 (rule) where
+module Hadolint.Rule.DL3040 (rule, uncleaned) where
 
+import Data.Text (Text)
 import Hadolint.Rule
 import Hadolint.Shell qualified as Shell
 import Hadolint.Utils qualified as Utils
@@ -17,28 +18,25 @@ dl3040 = simpleRule code severity message check
     message = "`dnf clean all` missing after dnf command."
 
     check (Run (RunArgs args flags))
-      | all (checkMissingClean args) dnfCmds = True
+      | foldArguments (null . uncleaned) args = True
       | Utils.hasCacheOrTmpfsMountWith "/var/cache/libdnf5" flags = True
       | Utils.hasCacheOrTmpfsMountWith ".cache/libdnf5" flags = True
       | otherwise = False
     check _ = True
+{-# INLINEABLE dl3040 #-}
 
-    checkMissingClean args cmdName =
-      foldArguments (Shell.noCommands $ dnfInstall cmdName) args
-        || Just True
-          == ( (<)
-                 <$> foldArguments (Shell.findCommandIndex $ dnfInstall cmdName) args
-                 <*> foldArguments (Shell.findCommandIndex $ dnfClean cmdName) args
-             )
-
-    dnfInstall cmdName args =
-      (cmdName `elem` dnfCmds)
-        && Shell.cmdHasArgs cmdName installCmds args
-    dnfClean cmdName args =
-      Shell.cmdHasAllArgs cmdName ["clean", "all"] args
+-- | The dnf variants that install something and never clean up after it.
+uncleaned :: Shell.ParsedShell -> [Text]
+uncleaned args =
+  [ cmdName
+    | cmdName <- ["dnf", "microdnf"],
+      not (Shell.isCleanedUp (installs cmdName) (cleans cmdName) args)
+  ]
+  where
+    installs cmdName = Shell.cmdHasArgs cmdName installCmds
+    cleans cmdName cmd =
+      Shell.cmdHasAllArgs cmdName ["clean", "all"] cmd
         || Shell.isRecursiveRemoval
           ["/var/cache/libdnf5", "/var/cache/libdnf5/", "/var/cache/libdnf5/*", "/var/cache/libdnf5*"]
-          args
-    dnfCmds = ["dnf", "microdnf"]
+          cmd
     installCmds = ["install", "in", "upgrade", "up", "upgrade-minimal", "up-min", "reinstall", "rei"]
-{-# INLINEABLE dl3040 #-}

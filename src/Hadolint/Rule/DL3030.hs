@@ -1,5 +1,6 @@
-module Hadolint.Rule.DL3030 (rule) where
+module Hadolint.Rule.DL3030 (forgotYumYesOption, installCmds, rule) where
 
+import Data.Text (Text)
 import Hadolint.Rule
 import qualified Hadolint.Shell as Shell
 import Language.Docker.Syntax
@@ -18,8 +19,11 @@ dl3030 = simpleRule code severity message check
 
     check (Run (RunArgs args _)) = foldArguments (Shell.noCommands forgotYumYesOption) args
     check _ = True
-
-    forgotYumYesOption cmd = isYumInstall cmd && not (hasYesOption cmd)
-    isYumInstall = Shell.cmdHasArgs "yum" ["install", "groupinstall", "localinstall"]
-    hasYesOption = Shell.hasAnyFlag ["y", "assumeyes"]
 {-# INLINEABLE dl3030 #-}
+
+installCmds :: [Text]
+installCmds = ["install", "groupinstall", "localinstall"]
+
+forgotYumYesOption :: Shell.Command -> Bool
+forgotYumYesOption cmd =
+  Shell.cmdHasArgs "yum" installCmds cmd && not (Shell.hasAnyFlag ["y", "assumeyes"] cmd)

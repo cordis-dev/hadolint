@@ -49,6 +49,8 @@ You can run `hadolint` locally to lint your Dockerfile.
 hadolint <Dockerfile>
 hadolint --ignore DL3003 --ignore DL3006 <Dockerfile> # exclude specific rules
 hadolint --trusted-registry my-company.com:500 <Dockerfile> # Warn when using untrusted FROM images
+hadolint --fix DL3042 --fix DL3009 <Dockerfile> # fix specific rules in the Dockerfile itself
+hadolint --fix all <Dockerfile> # fix every rule that can be fixed safely
 ```
 
 Docker comes to the rescue, providing an easy way how to run `hadolint` on most
@@ -158,10 +160,10 @@ hadolint --help
 hadolint - Dockerfile Linter written in Haskell
 
 Usage: hadolint [-v|--version] [-c|--config FILENAME] [DOCKERFILE...]
-                [--file-path-in-report FILEPATHINREPORT] [--no-fail]
-                [--no-color] [-V|--verbose] [-f|--format ARG] [--error RULECODE]
-                [--warning RULECODE] [--info RULECODE] [--style RULECODE]
-                [--ignore RULECODE]
+                [--file-path-in-report FILEPATHINREPORT] [--fix RULECODE]
+                [--no-fail] [--no-color] [-V|--verbose] [-f|--format ARG]
+                [--error RULECODE] [--warning RULECODE] [--info RULECODE]
+                [--style RULECODE] [--ignore RULECODE]
                 [--trusted-registry REGISTRY (e.g. docker.io)]
                 [--require-label LABELSCHEMA (e.g. maintainer:text)]
                 [--strict-labels] [--disable-ignore-pragma]
@@ -178,6 +180,9 @@ Available options:
                            'sonarqube', 'junit' and 'gitlab_codeclimate' formats
                            and is useful when running Hadolint with Docker to set
                            the correct file path.
+  --fix RULECODE           Fix the violations of the rule `RULECODE` that can be
+                           fixed safely in the files themselves, then report
+                           what is left. The value `all` fixes every rule
   --no-fail                Don't exit with a failure status code when any rule
                            is violated
   --no-color               Don't colorize output

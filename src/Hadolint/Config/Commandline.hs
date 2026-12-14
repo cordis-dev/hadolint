@@ -15,6 +15,7 @@ import Hadolint.Config.Configuration
 import Hadolint.Rule
   ( LabelName,
     LabelType,
+    RuleCode,
     readEitherLabelType,
     readEitherSeverity
   )
@@ -45,6 +46,7 @@ data CommandlineConfig =
       dockerfiles :: [String],
       filePathInReportOption :: Maybe FilePath,
       output :: [FilePath],
+      fixRules :: [RuleCode],
       configuration :: PartialConfiguration
     }
   deriving (Eq, Show)
@@ -57,6 +59,7 @@ parseCommandline =
     <*> parseFiles
     <*> parseFilePathInReportOption
     <*> parseOutput
+    <*> parseFixRules
     <*> parseConfiguration
   where
     parseVersion = switch (long "version" <> short 'v' <> help "Show version")
@@ -91,6 +94,17 @@ parseCommandline =
                 <> long "output"
                 <> metavar "OUTPUT"
                 <> help "Output destination file"
+            )
+        )
+
+    parseFixRules =
+      many
+        ( strOption
+            ( long "fix"
+                <> metavar "RULECODE"
+                <> help "Fix the violations of the rule `RULECODE` that can be\
+                        \ fixed safely in the files themselves, then report\
+                        \ what is left. The value `all` fixes every rule"
             )
         )
 

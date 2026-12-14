@@ -27,7 +27,7 @@ rule = customRule check (emptyState Empty)
           st |> modify (remember fl (foldArguments countCommands ar))
       | flags (state st) /= fl =
           st |> modify (remember fl (foldArguments countCommands ar))
-      | foldArguments countCommands ar > 2 || count (state st) > 2 =
+      | foldArguments countCommands ar > 1 || count (state st) > 1 =
           st |> modify (remember fl (foldArguments countCommands ar))
       | otherwise = st |> addFail CheckFailure {..}
     check _ st (Comment _) = st

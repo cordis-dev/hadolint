@@ -29,6 +29,9 @@ library
     Hadolint.Config.Configfile
     Hadolint.Config.Configuration
     Hadolint.Config.Environment
+    Hadolint.Fix
+    Hadolint.Fix.PackageIndex
+    Hadolint.Fix.RunSource
     Hadolint.Formatter
     Hadolint.Formatter.Checkstyle
     Hadolint.Formatter.Codacy
@@ -236,7 +239,6 @@ executable hadolint-embedded
   build-depends:
       base                  >=4.20.1    && <5
     , ghc-experimental      >=9.1003.0  && <9.1201
-    , containers            >=0.7       && <0.8
     , data-default          >=0.8.0     && <0.9
     , hadolint
     , language-docker
@@ -253,8 +255,10 @@ test-suite hadolint-unit-tests
     Hadolint.Config.ConfigurationSpec
     Hadolint.Config.EnvironmentSpec
     Hadolint.Config.SpecHook
+    Hadolint.FixSpec
     Hadolint.Formatter.GnuSpec
     Hadolint.Formatter.ParseErrorSpec
+    Hadolint.Formatter.JsonSpec
     Hadolint.Formatter.JUnitSpec
     Hadolint.Formatter.SarifSpec
     Hadolint.Formatter.SonarQubeSpec
@@ -367,6 +371,7 @@ test-suite hadolint-unit-tests
     , bytestring
     , containers
     , data-default
+    , directory
     , foldl
     , hadolint
     , hspec                 >=2.8.3

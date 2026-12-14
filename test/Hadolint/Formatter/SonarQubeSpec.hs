@@ -3,9 +3,7 @@ module Hadolint.Formatter.SonarQubeSpec (spec) where
 import Data.Aeson
 import qualified Data.ByteString.Lazy.Char8 as BSC
 import qualified Data.List.NonEmpty as NonEmpty
-import qualified Data.Sequence as Seq
 import Hadolint.Formatter (write)
-import Hadolint.Formatter.Format (Result (..))
 import Helpers
 import Hadolint
   ( CheckFailure (..),
@@ -91,7 +89,7 @@ spec = do
                   line = 1
                 }
             ]
-          results = NonEmpty.fromList [Result "<string>" mempty (Seq.fromList checks)]
+          results = NonEmpty.singleton (resultWith checks)
           customPath = Just "path/to/custom/Dockerfile"
           mkCustomIssue path =
             Object

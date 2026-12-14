@@ -1,4 +1,4 @@
-module Hadolint.Process (run) where
+module Hadolint.Process (run, runParsed, runWithoutShellcheck) where
 
 import Hadolint.Config.Configuration (Configuration (..))
 import Hadolint.Rule (CheckFailure (..), Failures, Rule, RuleCode)
@@ -98,9 +98,20 @@ data AnalisisResult = AnalisisResult
   }
 
 run :: Configuration -> [InstructionPos Text.Text] -> Failures
-run config dockerfile = Seq.filter shouldKeep failed
+run config = runParsed config . fmap (fmap Shell.parseShell)
+
+-- | Like 'run', for callers that need the parsed scripts as well.
+runParsed :: Configuration -> [InstructionPos Shell.ParsedShell] -> Failures
+runParsed config = runRules (failures config <> Hadolint.Rule.Shellcheck.rule) config
+
+-- | Only the violations of Hadolint's own rules. ShellCheck is slow.
+runWithoutShellcheck :: Configuration -> [InstructionPos Shell.ParsedShell] -> Failures
+runWithoutShellcheck config = runRules (failures config) config
+
+runRules :: Rule Shell.ParsedShell -> Configuration -> [InstructionPos Shell.ParsedShell] -> Failures
+runRules rules config dockerfile = Seq.filter shouldKeep failed
   where
-    AnalisisResult {..} = Foldl.fold (analyze config) dockerfile
+    AnalisisResult {..} = Foldl.fold (analyze rules) dockerfile
 
     shouldKeep CheckFailure {line, code}
       | disableIgnorePragma config = True
@@ -124,17 +135,14 @@ run config dockerfile = Seq.filter shouldKeep failed
     globalIgnores = globalIgnored
 
 analyze ::
-  Configuration ->
-  Foldl.Fold (InstructionPos Text.Text) AnalisisResult
-analyze config =
+  Rule Shell.ParsedShell ->
+  Foldl.Fold (InstructionPos Shell.ParsedShell) AnalisisResult
+analyze rules =
   AnalisisResult
     <$> Hadolint.Pragma.ignored
     <*> Hadolint.Pragma.stageIgnored
     <*> Hadolint.Pragma.globalIgnored
-    <*> Foldl.premap parseShell (failures config)
-
-parseShell :: InstructionPos Text.Text -> InstructionPos Shell.ParsedShell
-parseShell = fmap Shell.parseShell
+    <*> rules
 
 failures :: Configuration -> Rule Shell.ParsedShell
 failures Configuration {allowedRegistries, labelSchema, strictLabels} =
@@ -211,4 +219,3 @@ failures Configuration {allowedRegistries, labelSchema, strictLabels} =
     <> Hadolint.Rule.DL4004.rule
     <> Hadolint.Rule.DL4005.rule
     <> Hadolint.Rule.DL4006.rule
-    <> Hadolint.Rule.Shellcheck.rule

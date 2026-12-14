@@ -9,6 +9,7 @@ module Hadolint.Formatter.Format
     severityText,
     stripNewlines,
     readMaybeOutputFormat,
+    showsFixable,
     toResult,
   )
 where
@@ -91,14 +92,21 @@ readMaybeOutputFormat _ = Nothing
 data Result s e = Result
   { fileName :: Text.Text,
     errors :: Seq (ParseErrorBundle s e),
-    checks :: Hadolint.Rule.Failures
+    checks :: Hadolint.Rule.Failures,
+    -- | Which of the checks can be fixed automatically. This is lazy as it is
+    -- slow to find out, and not every format shows it.
+    fixable :: ~Hadolint.Rule.Failures
   }
+
+-- | Whether a format shows which checks are 'fixable'.
+showsFixable :: OutputFormat -> Bool
+showsFixable = (== Json)
 
 toResult :: Text.Text -> Either (ParseErrorBundle s e) Hadolint.Rule.Failures -> Result s e
 toResult file res =
   case res of
-    Left err -> Result file (Seq.singleton err) mempty
-    Right c -> Result file mempty (Seq.unstableSort c)
+    Left err -> Result file (Seq.singleton err) mempty mempty
+    Right c -> Result file mempty (Seq.unstableSort c) mempty
 
 severityText :: Hadolint.Rule.DLSeverity -> Text.Text
 severityText s =

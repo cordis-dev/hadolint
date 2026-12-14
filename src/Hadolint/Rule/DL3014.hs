@@ -1,5 +1,6 @@
-module Hadolint.Rule.DL3014 (rule) where
+module Hadolint.Rule.DL3014 (forgotAptYesOption, installCmds, rule) where
 
+import Data.Text (Text)
 import Hadolint.Rule
 import Hadolint.Shell (ParsedShell)
 import qualified Hadolint.Shell as Shell
@@ -19,12 +20,16 @@ dl3014 = simpleRule code severity message check
 
     check (Run (RunArgs args _)) = foldArguments (Shell.noCommands forgotAptYesOption) args
     check _ = True
+{-# INLINEABLE dl3014 #-}
 
-    forgotAptYesOption cmd = isAptGetInstall cmd && not (hasYesOption cmd)
-    isAptGetInstall = Shell.cmdHasArgs "apt-get" ["install"]
-    hasYesOption cmd =
+installCmds :: [Text]
+installCmds = ["install"]
+
+forgotAptYesOption :: Shell.Command -> Bool
+forgotAptYesOption cmd = Shell.cmdHasArgs "apt-get" installCmds cmd && not hasYesOption
+  where
+    hasYesOption =
       Shell.hasAnyFlag ["y", "yes", "qq", "assume-yes"] cmd
         || ( Shell.countFlag "q" cmd == 2 )
         || ( Shell.countFlag "quiet" cmd == 2 )
         || "-q=2" `elem` Shell.getArgs cmd
-{-# INLINEABLE dl3014 #-}

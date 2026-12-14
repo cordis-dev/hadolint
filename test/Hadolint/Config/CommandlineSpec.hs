@@ -24,6 +24,7 @@ spec = do
                               []
                               Nothing
                               []
+                              []
                               mempty
 
     describe "parse version flag" $ do
@@ -34,6 +35,7 @@ spec = do
                                 []
                                 Nothing
                                 []
+                                []
                                 mempty
 
       it "parse --version" $ do
@@ -42,6 +44,7 @@ spec = do
                                 Nothing
                                 []
                                 Nothing
+                                []
                                 []
                                 mempty
 
@@ -53,6 +56,7 @@ spec = do
                                 []
                                 Nothing
                                 []
+                                []
                                 mempty
 
       it "parse --config hadolint.yaml" $ do
@@ -61,6 +65,7 @@ spec = do
                                 (Just "hadolint.yaml")
                                 []
                                 Nothing
+                                []
                                 []
                                 mempty
 
@@ -72,6 +77,7 @@ spec = do
                                 ["Dockerfile"]
                                 Nothing
                                 []
+                                []
                                 mempty
 
       it "parse `Dockerfile1 Dockerfile2`" $ do
@@ -80,6 +86,7 @@ spec = do
                                 Nothing
                                 ["Dockerfile1", "Dockerfile2"]
                                 Nothing
+                                []
                                 []
                                 mempty
 
@@ -92,6 +99,20 @@ spec = do
               []
               (Just "foobar/Dockerfile")
               []
+              []
+              mempty
+          )
+
+      it "parse rules to fix" $ do
+        checkCommandline
+          ["--fix", "DL3042", "--fix", "DL4000"]
+          ( CommandlineConfig
+              False
+              Nothing
+              []
+              Nothing
+              []
+              ["DL3042", "DL4000"]
               mempty
           )
 
@@ -104,6 +125,7 @@ spec = do
               []
               Nothing
               ["report.log"]
+              []
               mempty
           )
 
@@ -116,6 +138,7 @@ spec = do
               []
               Nothing
               ["report.log"]
+              []
               mempty
           )
 
@@ -128,6 +151,7 @@ spec = do
               []
               Nothing
               ["report.log", "other-report.log"]
+              []
               mempty
           )
 
@@ -139,6 +163,7 @@ spec = do
                                             []
                                             Nothing
                                             []
+                                            []
                                             mempty { partialNoFail = Just True }
 
       it "parse --no-color" $ do
@@ -147,6 +172,7 @@ spec = do
                                             Nothing
                                             []
                                             Nothing
+                                            []
                                             []
                                             mempty { partialNoColor = Just True }
 
@@ -157,6 +183,7 @@ spec = do
                                 []
                                 Nothing
                                 []
+                                []
                                 mempty { partialVerbose = Just True }
 
       it "parse --verbose" $ do
@@ -165,6 +192,7 @@ spec = do
                                 Nothing
                                 []
                                 Nothing
+                                []
                                 []
                                 mempty { partialVerbose = Just True }
 
@@ -176,6 +204,7 @@ spec = do
                                   []
                                   Nothing
                                   []
+                                  []
                                   mempty { partialFormats = [Json] }
 
         it "parse --format" $ do
@@ -184,6 +213,7 @@ spec = do
                                   Nothing
                                   []
                                   Nothing
+                                  []
                                   []
                                   mempty { partialFormats = [Sarif] }
 
@@ -194,6 +224,7 @@ spec = do
                                   []
                                   Nothing
                                   []
+                                  []
                                   mempty { partialFormats = [JUnit, Sarif] }
 
     describe "parse severity overrides" $ do
@@ -203,6 +234,7 @@ spec = do
                                 Nothing
                                 []
                                 Nothing
+                                []
                                 []
                                 mempty { partialErrorRules = ["DL3010"] }
 
@@ -215,6 +247,7 @@ spec = do
               []
               Nothing
               []
+              []
               mempty { partialErrorRules = ["DL3010", "DL3020"] }
           )
 
@@ -224,6 +257,7 @@ spec = do
                                 Nothing
                                 []
                                 Nothing
+                                []
                                 []
                                 mempty { partialWarningRules = ["DL3010"] }
 
@@ -236,6 +270,7 @@ spec = do
               []
               Nothing
               []
+              []
               mempty { partialWarningRules = ["DL3010", "DL3020"] }
           )
 
@@ -245,6 +280,7 @@ spec = do
                                 Nothing
                                 []
                                 Nothing
+                                []
                                 []
                                 mempty { partialInfoRules = ["DL3010"] }
 
@@ -257,6 +293,7 @@ spec = do
               []
               Nothing
               []
+              []
               mempty { partialInfoRules = ["DL3010", "DL3020"] }
           )
 
@@ -266,6 +303,7 @@ spec = do
                                 Nothing
                                 []
                                 Nothing
+                                []
                                 []
                                 mempty { partialStyleRules = ["DL3010"] }
 
@@ -278,6 +316,7 @@ spec = do
               []
               Nothing
               []
+              []
               mempty { partialStyleRules = ["DL3010", "DL3020"] }
           )
 
@@ -287,6 +326,7 @@ spec = do
                                 Nothing
                                 []
                                 Nothing
+                                []
                                 []
                                 mempty { partialIgnoreRules = ["DL3010"] }
 
@@ -298,6 +338,7 @@ spec = do
               Nothing
               []
               Nothing
+              []
               []
               mempty { partialIgnoreRules = ["DL3010", "DL3020"] }
           )
@@ -311,6 +352,7 @@ spec = do
               Nothing
               []
               Nothing
+              []
               []
               mempty { partialAllowedRegistries = Set.fromList ["foobar.com"] }
           )
@@ -328,6 +370,7 @@ spec = do
               []
               Nothing
               []
+              []
               mempty
                 { partialAllowedRegistries =
                     Set.fromList ["foobar.com", "barfoo.io"]
@@ -344,6 +387,7 @@ spec = do
               []
               Nothing
               []
+              []
               mempty { partialLabelSchema = Map.fromList [("foo", Email)] }
           )
 
@@ -355,6 +399,7 @@ spec = do
               Nothing
               []
               Nothing
+              []
               []
               mempty
                 { partialLabelSchema =
@@ -372,6 +417,7 @@ spec = do
               []
               Nothing
               []
+              []
               mempty { partialStrictLabels = Just True }
           )
 
@@ -385,6 +431,7 @@ spec = do
               []
               Nothing
               []
+              []
               mempty { partialDisableIgnorePragma = Just True }
           )
 
@@ -396,6 +443,7 @@ spec = do
                                 []
                                 Nothing
                                 []
+                                []
                                 mempty
                                   { partialFailureThreshold = Just DLWarningC }
 
@@ -405,6 +453,7 @@ spec = do
                                 Nothing
                                 []
                                 Nothing
+                                []
                                 []
                                 mempty
                                   { partialFailureThreshold = Just DLStyleC }

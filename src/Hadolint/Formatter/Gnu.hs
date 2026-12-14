@@ -24,7 +24,7 @@ hWrite handle = mapM_ ( printResult handle )
 printResult ::
   (VisualStream s, TraversableStream s, ShowErrorComponent e) =>
   Handle -> Result s e -> IO ()
-printResult handle (Result filename errors checks) =
+printResult handle Result {fileName = filename, errors, checks} =
   printErrors handle errors >> printChecks handle filename checks
 
 printErrors ::

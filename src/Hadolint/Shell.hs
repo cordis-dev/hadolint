@@ -313,11 +313,8 @@ toCommand token =
 -- variable may be exported separately.
 commandsWithVariables :: ParsedShell -> [(Command, [(Text, Text)])]
 commandsWithVariables =
-  catMaybes . snd . mapAccumL step [] . extractTokensWith simpleCommand . parsed
+  catMaybes . snd . mapAccumL step [] . findCommandsInResult . parsed
   where
-    simpleCommand token@T_SimpleCommand {} = Just token
-    simpleCommand _ = Nothing
-
     step earlier token@(T_SimpleCommand _ prefix cmdWords) =
       (lasting <> earlier, (,own <> earlier) <$> command)
       where
@@ -343,10 +340,12 @@ commandsWithVariables =
       | otherwise = var
     toText = Text.pack . concat . simplify
 
+-- | The simple commands in order, also those that are just assignments.
 findCommandsInResult :: ParseResult -> [Token]
-findCommandsInResult = extractTokensWith commandsExtractor
+findCommandsInResult = extractTokensWith simpleCommand
   where
-    commandsExtractor = ShellCheck.ASTLib.getCommand
+    simpleCommand token@T_SimpleCommand {} = Just token
+    simpleCommand _ = Nothing
 
 extractTokensWith :: forall a. (Token -> Maybe a) -> ParseResult -> [a]
 extractTokensWith extractor ast =
@@ -380,6 +379,14 @@ anyCommands check script = any check (presentCommands script)
 
 findCommandIndex :: (Command -> Bool) -> ParsedShell -> Maybe Int
 findCommandIndex check script = findIndex check (presentCommands script)
+
+-- | Whether no command needs a cleanup, or one that cleans up follows. Others
+-- may have cleaned up before that, too.
+isCleanedUp :: (Command -> Bool) -> (Command -> Bool) -> ParsedShell -> Bool
+isCleanedUp needsCleanup cleansUp script =
+  case dropWhile (not . needsCleanup) (presentCommands script) of
+    [] -> True
+    _ : later -> any cleansUp later
 
 findCommandNames :: ParsedShell -> [Text]
 findCommandNames script = map name (presentCommands script)
@@ -474,6 +481,13 @@ hasAnyFlag fs Command {flags} = not $ null [f | CmdPart f _ <- flags, f `elem` f
 
 hasArg :: Text.Text -> Command -> Bool
 hasArg arg Command {arguments} = not $ null [a | CmdPart a _ <- arguments, a == arg]
+
+-- | Drop the options in front of the first other argument, with the value of
+-- the given ones.
+dropLeadingOptions :: [Text.Text] -> [Text.Text] -> [Text.Text]
+dropLeadingOptions withValue (option : _ : args) | option `elem` withValue = dropLeadingOptions withValue args
+dropLeadingOptions withValue (option : args) | "-" `Text.isPrefixOf` option = dropLeadingOptions withValue args
+dropLeadingOptions _ args = args
 
 dropFlagArg :: [Text.Text] -> Command -> Command
 dropFlagArg flagsToDrop Command {name, arguments, flags} = Command name filteredArgs flags

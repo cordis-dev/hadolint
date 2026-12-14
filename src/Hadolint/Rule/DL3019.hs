@@ -1,4 +1,4 @@
-module Hadolint.Rule.DL3019 (rule) where
+module Hadolint.Rule.DL3019 (forgotCacheOption, rule) where
 
 import Hadolint.Rule
 import Hadolint.Shell (ParsedShell)

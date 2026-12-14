@@ -1,4 +1,4 @@
-module Hadolint.Rule.DL3042 (rule) where
+module Hadolint.Rule.DL3042 (cacheFillingCommands, isCacheCommand, rule) where
 
 import Control.Applicative ((<|>))
 import Data.List (isInfixOf)
@@ -34,33 +34,40 @@ dl3042 = customRule check (emptyState (Acc Utils.noStages Nothing))
     check _ st (Arg "PIP_NO_CACHE_DIR" Nothing) = st |> modify redeclareGlobalArg
     check line st (Run (RunArgs args flags))
       | Utils.isStageFlagged (stages (state st)) = st
-      | foldArguments (not . leavesCacheBehind) args = st
+      | foldArguments (null . cacheFillingCommands) args = st
       | Utils.hasCacheOrTmpfsMountWith ".cache/pip" flags = st
       | Utils.hasCacheOrTmpfsMountAt "/.cache" flags = st
       | otherwise = st |> addFail CheckFailure {..}
     check _ st _ = st
 {-# INLINEABLE dl3042 #-}
 
--- | Whether a @pip install@ fills the cache and no later command clears it.
-leavesCacheBehind :: Shell.ParsedShell -> Bool
-leavesCacheBehind =
-  any fillsCache . takeWhile (not . clearsCache . fst) . reverse . Shell.commandsWithVariables
+-- | Every @pip install@ that fills the cache and no later command clears it.
+cacheFillingCommands :: Shell.ParsedShell -> [Shell.Command]
+cacheFillingCommands =
+  map fst
+    . filter fillsCache
+    . takeWhile (not . clearsCache . fst)
+    . reverse
+    . Shell.commandsWithVariables
   where
     fillsCache (cmd, variables) = forgotNoCacheDir cmd && not (setsNoCache variables)
 
 clearsCache :: Shell.Command -> Bool
-clearsCache cmd@(Shell.Command name _ _) =
-  isCachePurge || Shell.isRecursiveRemoval cacheDirs cmd
+clearsCache cmd =
+  isCacheCommand "purge" cmd || Shell.isRecursiveRemoval cacheDirs cmd
   where
-    isCachePurge =
-      ("pip" `Text.isPrefixOf` name || "python" `Text.isPrefixOf` name)
-        && ["cache", "purge"] `isInfixOf` Shell.getArgs cmd
     cacheDirs =
       [ home <> dir <> end
         | home <- ["/root", "~", "$HOME", "${HOME}"],
           dir <- ["/.cache", "/.cache/pip"],
           end <- ["", "/", "/*"]
       ]
+
+-- | Whether the command is @pip cache@ with the given operation.
+isCacheCommand :: Text -> Shell.Command -> Bool
+isCacheCommand operation cmd@(Shell.Command name _ _) =
+  ("pip" `Text.isPrefixOf` name || "python" `Text.isPrefixOf` name)
+    && ["cache", operation] `isInfixOf` Shell.getArgs cmd
 
 forgotNoCacheDir :: Shell.Command -> Bool
 forgotNoCacheDir cmd =  Shell.isPipInstall cmd

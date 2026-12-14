@@ -76,7 +76,7 @@ instance (VisualStream s,
 
 
 formatResult :: Maybe FilePath -> Result s e -> Seq (SonarQubeFormat s e)
-formatResult filePathInReport (Result filename errors checks) = allMessages
+formatResult filePathInReport Result {fileName = filename, errors, checks} = allMessages
   where
     allMessages = errorMessages <> checkMessages
     errorMessages = fmap (SonarQubeError filepath) errors

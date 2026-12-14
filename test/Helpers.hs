@@ -17,7 +17,6 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Hadolint.Process
-import qualified Text.XML as XML
 
 
 assertChecks ::
@@ -134,6 +133,9 @@ passesAllEnabled checks =
   where
     matched = Seq.filter (\CheckFailure {..} -> code `notElem` Hadolint.ignoreRules ?config) checks
 
+resultWith :: [CheckFailure] -> Result Text.Text DockerfileError
+resultWith failures = Result "<string>" mempty (Seq.fromList failures) mempty
+
 assertFormatter ::
   (HasCallStack, ?noColor :: Bool) =>
   OutputFormat ->
@@ -141,8 +143,7 @@ assertFormatter ::
   String ->
   Assertion
 assertFormatter format failures expectation = do
-  let results =
-        NonEmpty.fromList [Result "<string>" mempty (Seq.fromList failures)]
+  let results = NonEmpty.singleton (resultWith failures)
   (cap, _) <- capture
                 (write [] [format] ?noColor (Just "<string>") results)
   cap `shouldBe` expectation
@@ -154,24 +155,10 @@ assertFormatterJson
   Value ->
   Assertion
 assertFormatterJson format failures expectation = do
-  let results =
-        NonEmpty.fromList [ Result "<string>" mempty (Seq.fromList failures) ]
+  let results = NonEmpty.singleton (resultWith failures)
   (cap, _) <- capture
                 (write [] [format] ?noColor (Just "<string>") results)
   decode (BSC.pack cap) `shouldBe` Just expectation
-
-assertFormatterXML
-  :: (HasCallStack, ?noColor :: Bool) =>
-  OutputFormat ->
-  [CheckFailure] ->
-  XML.Document ->
-  Assertion
-assertFormatterXML format failures expectation = do
-  let results =
-        NonEmpty.fromList [ Result "<string>" mempty (Seq.fromList failures) ]
-  (cap, _) <- capture
-                (write [] [format] ?noColor (Just "<string>") results)
-  XML.parseLBS_ XML.def (BSC.pack cap) `shouldBe` expectation
 
 -- | Assert that listing the same format twice writes the report exactly once.
 -- A format can be declared in both the config file and the command line,
@@ -182,8 +169,7 @@ assertNoDuplicateFormat ::
   [CheckFailure] ->
   Assertion
 assertNoDuplicateFormat format failures = do
-  let results =
-        NonEmpty.fromList [ Result "<string>" mempty (Seq.fromList failures) ]
+  let results = NonEmpty.singleton (resultWith failures)
   (single, _) <- capture
                    (write [] [format] ?noColor (Just "<string>") results)
   (double, _) <- capture
@@ -200,8 +186,7 @@ assertDistinctFormatsEmit ::
   [CheckFailure] ->
   Assertion
 assertDistinctFormatsEmit first second failures = do
-  let results =
-        NonEmpty.fromList [ Result "<string>" mempty (Seq.fromList failures) ]
+  let results = NonEmpty.singleton (resultWith failures)
   (single, _) <- capture
                    (write [] [first] ?noColor (Just "<string>") results)
   (both, _) <- capture

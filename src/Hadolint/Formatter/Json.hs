@@ -24,12 +24,12 @@ import Text.Megaparsec.Pos (sourceColumn, sourceLine, sourceName, unPos)
 import Text.Megaparsec.Stream (VisualStream)
 
 data JsonFormat s e
-  = JsonCheck Text.Text CheckFailure
+  = JsonCheck Text.Text CheckFailure Bool
   | JsonParseError (ParseErrorBundle s e)
 
 instance (VisualStream s, TraversableStream s, ShowErrorComponent e) => ToJSON (JsonFormat s e) where
-  toJSON (JsonCheck filename CheckFailure {..}) =
-    object
+  toJSON (JsonCheck filename CheckFailure {..} isFixable) =
+    object $
       [ "file" .= filename,
         "line" .= line,
         "column" .= (1 :: Int),
@@ -37,6 +37,7 @@ instance (VisualStream s, TraversableStream s, ShowErrorComponent e) => ToJSON (
         "code" .= unRuleCode code,
         "message" .= message
       ]
+        <> ["fixable" .= True | isFixable]
   toJSON (JsonParseError err) =
     object
       [ "file" .= sourceName pos,
@@ -65,8 +66,9 @@ flatten :: Foldable f => f (Result s e) -> Seq (JsonFormat s e)
 flatten = Foldl.fold (Foldl.premap formatResult Foldl.mconcat)
 
 formatResult :: Result s e -> Seq (JsonFormat s e)
-formatResult (Result fileName errors checks) = allMessages
+formatResult (Result fileName errors checks fixable) = allMessages
   where
     allMessages = errorMessages <> checkMessages
     errorMessages = fmap JsonParseError errors
-    checkMessages = fmap (JsonCheck fileName) checks
+    checkMessages = fmap toCheck checks
+    toCheck check = JsonCheck fileName check (check `elem` fixable)

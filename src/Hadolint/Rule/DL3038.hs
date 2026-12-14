@@ -1,5 +1,6 @@
-module Hadolint.Rule.DL3038 (rule) where
+module Hadolint.Rule.DL3038 (forgotDnfYesOption, installCmds, rule) where
 
+import Data.Text (Text)
 import Hadolint.Rule
 import qualified Hadolint.Shell as Shell
 import Language.Docker.Syntax
@@ -18,9 +19,12 @@ dl3038 = simpleRule code severity message check
 
     check (Run (RunArgs args _)) = foldArguments (Shell.noCommands forgotDnfYesOption) args
     check _ = True
-
-    forgotDnfYesOption cmd = isDnfInstall cmd && not (hasYesOption cmd)
-    isDnfInstall = Shell.cmdsHaveArgs dnfCmds ["install", "groupinstall", "localinstall"]
-    hasYesOption = Shell.hasAnyFlag ["y", "assumeyes"]
-    dnfCmds = ["dnf", "microdnf"]
 {-# INLINEABLE dl3038 #-}
+
+installCmds :: [Text]
+installCmds = ["install", "groupinstall", "localinstall"]
+
+forgotDnfYesOption :: Shell.Command -> Bool
+forgotDnfYesOption cmd =
+  Shell.cmdsHaveArgs ["dnf", "microdnf"] installCmds cmd
+    && not (Shell.hasAnyFlag ["y", "assumeyes"] cmd)

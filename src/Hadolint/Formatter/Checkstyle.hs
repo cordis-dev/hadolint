@@ -57,7 +57,7 @@ checkToNode CheckFailure {..} =
 renderNodes ::
   (VisualStream s, TraversableStream s, ShowErrorComponent e) =>
   Result s e -> [XML.Node]
-renderNodes (Result _ errors checks) =
+renderNodes Result {errors, checks} =
   if isEmpty then [] else toList ( errorNodes <> checkNodes )
   where
     errorNodes = fmap errorToNode errors

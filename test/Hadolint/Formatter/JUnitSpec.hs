@@ -1,13 +1,18 @@
 module Hadolint.Formatter.JUnitSpec ( spec ) where
 
-import Helpers
 import Hadolint
   ( CheckFailure (..),
     DLSeverity (..),
     OutputFormat (..),
     getShortVersion,
+    write,
   )
+import Hadolint.Formatter.JUnit (render)
+import Helpers (resultWith)
+import System.IO.Silently (capture_)
 import Test.Hspec
+import qualified Data.ByteString.Lazy.Char8 as ByteString
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map as Map
 import qualified Data.Text as Text
 import qualified Data.Time as Time
@@ -16,13 +21,9 @@ import qualified Text.XML as XML
 
 spec :: SpecWith ()
 spec = do
-  time <- runIO Time.getCurrentTime
-
-  let runID = Text.pack $ Time.formatTime Time.defaultTimeLocale "%Y%m%d_%H%M%S" time
-  let runName = Text.pack $ Time.formatTime Time.defaultTimeLocale "Hadolint run at %Y-%m-%d %H:%M:%S" time
+  let runID = "20240102_030405"
+  let runName = "Hadolint run at 2024-01-02 03:04:05"
   let providerName = Text.pack $ "Hadolint " <> getShortVersion
-
-  let ?noColor = True
 
   describe "Formatter: JUnit" $ do
     it "print empty results" $ do
@@ -56,7 +57,7 @@ spec = do
                     },
                 documentEpilogue = []
               }
-      assertFormatterXML JUnit checkFails expectation
+      assertRendered checkFails expectation
 
     it "print one failed rule" $ do
       let checkFails =
@@ -125,7 +126,7 @@ spec = do
                     },
                 documentEpilogue = []
               }
-      assertFormatterXML JUnit checkFails expectation
+      assertRendered checkFails expectation
 
     it "print multiple failed rules" $ do
       let checkFails =
@@ -228,4 +229,14 @@ spec = do
                     },
                 documentEpilogue = []
               }
-      assertFormatterXML JUnit checkFails expectation
+      assertRendered checkFails expectation
+
+    it "writes the report" $ do
+      written <- capture_ (write [] [JUnit] True Nothing (NonEmpty.singleton (resultWith [])))
+      XML.elementName (XML.documentRoot (XML.parseLBS_ XML.def (ByteString.pack written))) `shouldBe` "testsuites"
+
+assertRendered :: HasCallStack => [CheckFailure] -> XML.Document -> Expectation
+assertRendered failures expectation =
+  XML.parseLBS_ XML.def (render time (Just (resultWith failures)) (Just "<string>")) `shouldBe` expectation
+  where
+    time = Time.UTCTime (Time.fromGregorian 2024 1 2) (Time.timeOfDayToTime (Time.TimeOfDay 3 4 5))

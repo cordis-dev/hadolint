@@ -23,8 +23,8 @@ import System.IO (hPrint, stderr)
 
 
 noFailure :: Hadolint.Result s e -> DLSeverity -> Bool
-noFailure (Hadolint.Result _ Seq.Empty Seq.Empty) _ = True
-noFailure (Hadolint.Result _ Seq.Empty fails) cutoff =
+noFailure (Hadolint.Result _ Seq.Empty Seq.Empty _) _ = True
+noFailure (Hadolint.Result _ Seq.Empty fails _) cutoff =
   Seq.null (Seq.filter (\f -> Rule.severity f <= cutoff) fails)
 noFailure _ _ = False
 
@@ -48,7 +48,7 @@ runLint cmd conf = do
   let files = NonEmpty.fromList $ dockerfiles cmd
       filePathInReport = filePathInReportOption cmd
       destinations = output cmd
-  res <- Hadolint.lintIO conf files
+  res <- Hadolint.lintIO conf (fixRules cmd) files
   write destinations (formats conf) (noColor conf) filePathInReport res
   exitProgram conf res
 

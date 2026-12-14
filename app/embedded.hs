@@ -10,7 +10,6 @@
 -- textarea itself and feeds the value to @lint@.
 
 import Data.Default
-import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import GHC.Wasm.Prim
 import qualified Hadolint
@@ -28,8 +27,9 @@ main = error "ignore this"
 -- JavaScript exports --
 
 -- | Lint a Dockerfile and return the JSON report — the same document
--- @hadolint -f json@ writes. Nothing here performs IO; the JSFFI marshalling
--- just requires the exports to be in IO.
+-- @hadolint -f json@ writes, except that it does not tell what is @fixable@.
+-- Nothing here performs IO; the JSFFI marshalling just requires the exports to
+-- be in IO.
 lint :: JSString -> IO JSString
 lint input =
   pure . toJSString . Text.unpack . FormatJson.render $
@@ -47,13 +47,7 @@ foreign export javascript "version" version :: IO JSString
 -- Internal functions --
 
 doLint :: Either Error Dockerfile -> Format.Result Text.Text DockerfileError
-doLint res =
-  case res of
-    Left err -> Format.Result file ( Seq.singleton err ) mempty
-    Right ast -> Format.Result file mempty ( analyze ast )
-  where
-    file = Text.pack "Dockerfile"
-    analyze ast = Seq.unstableSort ( Hadolint.analyze def ast )
+doLint = Format.toResult (Text.pack "Dockerfile") . fmap (Hadolint.analyze def)
 
 jsStringToText :: JSString -> Text.Text
 jsStringToText = Text.pack . fromJSString

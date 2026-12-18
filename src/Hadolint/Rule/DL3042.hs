@@ -32,25 +32,43 @@ dl3042 = customRule check (emptyState (Acc Utils.noStages Nothing))
     check _ st (Env pairs) = st |> modify (registerEnv pairs)
     check _ st (Arg name (Just value)) = st |> modify (registerEnv [(name, value)])
     check _ st (Arg "PIP_NO_CACHE_DIR" Nothing) = st |> modify redeclareGlobalArg
-    check line st (Run (RunArgs args flags))
+    check line st (Run (RunArgs args flags)) =
+      checkRun line st args flags
+        |> if foldArguments (Shell.anyCommands configuresNoCache) args then modify flagStage else id
+    check _ st _ = st
+
+    checkRun line st args flags
       | Utils.isStageFlagged (stages (state st)) = st
       | foldArguments (null . cacheFillingCommands) args = st
       | Utils.hasCacheOrTmpfsMountWith ".cache/pip" flags = st
       | Utils.hasCacheOrTmpfsMountAt "/.cache" flags = st
       | otherwise = st |> addFail CheckFailure {..}
-    check _ st _ = st
 {-# INLINEABLE dl3042 #-}
 
--- | Every @pip install@ that fills the cache and no later command clears it.
+-- | Every @pip install@ that no earlier command configures without a cache and no later command clears.
 cacheFillingCommands :: Shell.ParsedShell -> [Shell.Command]
 cacheFillingCommands =
   map fst
     . filter fillsCache
     . takeWhile (not . clearsCache . fst)
     . reverse
+    . takeWhile (not . configuresNoCache . fst)
     . Shell.commandsWithVariables
   where
     fillsCache (cmd, variables) = forgotNoCacheDir cmd && not (setsNoCache variables)
+
+-- | @pip config set@, or a command such as @echo@ writing a pip config file, that sets no-cache-dir.
+-- A @--no-cache-dir@ flag only applies to the command given it.
+configuresNoCache :: Shell.Command -> Bool
+configuresNoCache cmd@(Shell.Command name _ _)
+  | isPip = all (`elem` args) ["config", "set"] && any mentionsNoCacheDir args
+  | otherwise = any mentionsNoCacheDir (filter (not . Text.isPrefixOf "-") args)
+  where
+    args = Shell.getArgs cmd
+    isPip =
+      "pip" `Text.isPrefixOf` name
+        || ("python" `Text.isPrefixOf` name && ["-m", "pip"] `isInfixOf` args)
+    mentionsNoCacheDir = Text.isInfixOf "no-cache-dir" . Text.toLower
 
 clearsCache :: Shell.Command -> Bool
 clearsCache cmd =

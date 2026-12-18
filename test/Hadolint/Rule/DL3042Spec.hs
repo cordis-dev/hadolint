@@ -162,3 +162,17 @@ spec = do
       ruleCatchesNot "DL3042" "ARG PIP_NO_CACHE_DIR=1\nFROM debian:12\nFROM python:3\nARG PIP_NO_CACHE_DIR\nRUN pip install six"
       ruleCatches "DL3042" "ARG PIP_NO_CACHE_DIR\nFROM python:3\nARG PIP_NO_CACHE_DIR\nRUN pip install six"
       ruleCatches "DL3042" "FROM python:3 AS a\nARG PIP_NO_CACHE_DIR=1\nFROM python:3\nARG PIP_NO_CACHE_DIR\nRUN pip install six"
+
+    it "respect a command that configures pip without a cache" $ do
+      ruleCatchesNot "DL3042" "RUN printf '%s\\n' '[global]' 'no-cache-dir=true' > /etc/pip.conf && python3 -m pip install six"
+      ruleCatchesNot "DL3042" "RUN pip config set global.no-cache-dir true && pip install six"
+      ruleCatchesNot "DL3042" "RUN echo 'NO-CACHE-DIR = 1' >> /etc/pip.conf\nRUN pip install six"
+      ruleCatchesNot "DL3042" "RUN <<EOF\nprintf '%s\\n' '[global]' 'no-cache-dir=true' > /etc/pip.conf\npython3 get-pip.py\npython3 -m pip install six\nEOF"
+      ruleCatches "DL3042" "RUN pip install six && pip config set global.no-cache-dir true"
+      ruleCatches "DL3042" "RUN pip install --no-cache-dir six && pip install flask"
+      ruleCatchesNot "DL3042" "RUN pip config --global set global.no-cache-dir true && pip install six"
+      ruleCatches "DL3042" "RUN pip download --no-cache-dir -d /wheels six && pip install six"
+      ruleCatches "DL3042" "RUN python -m pip --no-cache-dir install six\nRUN python -m pip install flask"
+      ruleCatches "DL3042" "RUN uv pip install --no-cache-dir six\nRUN pip install flask"
+      ruleCatches "DL3042" "RUN pip config unset global.no-cache-dir && pip install six"
+      ruleCatches "DL3042" "FROM python:3 AS a\nRUN pip config set global.no-cache-dir true\nFROM python:3\nRUN pip install six"

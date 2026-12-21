@@ -31,7 +31,7 @@ dl3060 = veryCustomRule check (emptyState Empty) markFailures
       st |> modify (rememberStage line from)
     check line st (Run (RunArgs args flags))
       | foldArguments (Shell.isCleanedUp yarnInstall yarnCacheClean) args = st
-      | Utils.hasCacheOrTmpfsMountWith ".cache/yarn" flags = st
+      | hasYarnCacheMount flags = st
       | otherwise = st |> modify (rememberLine line)
     check _ st _ = st
 
@@ -56,6 +56,15 @@ rememberStage line stage@BaseImage {image = Image _ als} (Acc _ stages o) =
 rememberLine :: Linenumber -> Acc -> Acc
 rememberLine line Empty = Acc scratch mempty (Map.singleton line scratch)
 rememberLine line (Acc from stages o) = Acc from stages (Map.insert line from o)
+
+-- | Yarn Classic caches in ~/.cache/yarn, Yarn Berry (2+) in ~/.yarn/berry.
+-- The Yarn version can't be told from the Dockerfile (Berry usually comes via
+-- corepack and `packageManager` in package.json), so a mount of either
+-- directory is accepted for any `yarn install`.
+hasYarnCacheMount :: RunFlags -> Bool
+hasYarnCacheMount flags =
+  Utils.hasCacheOrTmpfsMountWith ".cache/yarn" flags
+    || Utils.hasCacheOrTmpfsMountWith ".yarn/berry" flags
 
 yarnInstall :: Shell.Command -> Bool
 yarnInstall = Shell.cmdHasArgs "yarn" ["install"]
